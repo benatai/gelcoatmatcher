@@ -1,0 +1,45 @@
+{
+  "name": "Zephyr ESP32",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": {
+      "ZEPHYR_SDK_VERSION": "0.17.4"
+    }
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  // The west workspace (zephyr + modules, several GB) lives in a named volume so it
+  // survives container rebuilds and avoids slow bind-mount I/O on macOS.
+  // This repo is bind-mounted into it as the manifest repository at /workspace/app.
+  "mounts": [
+    "source=zephyr-esp32-workspace,target=/workspace,type=volume"
+  ],
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace/app,type=bind",
+  "workspaceFolder": "/workspace/app",
+
+  "remoteUser": "vscode",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  // Linux hosts only: pass the board's serial port through for `west flash` / `west espressif monitor`.
+  // Docker Desktop on macOS/Windows cannot do USB passthrough — see README notes.
+  // "runArgs": ["--device=/dev/ttyUSB0", "--group-add=dialout"],
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
+        "ms-python.python",
+        "plorefice.devicetree",
+        "trond-snekvik.kconfig-lang"
+      ],
+      "settings": {
+        "cmake.configureOnOpen": false,
+        "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+        "python.defaultInterpreterPath": "/opt/venv/bin/python"
+      }
+    }
+  }
+}
