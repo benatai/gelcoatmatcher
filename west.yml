@@ -1,0 +1,17 @@
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.2.0
+      import:
+        # Only pull the modules ESP32 development needs.
+        name-allowlist:
+          - hal_espressif
+          - mbedtls
+
+  self:
+    path: app
