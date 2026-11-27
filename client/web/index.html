@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gelcoat Matcher</title>
+<style>
+  :root {
+    --bg: #101418; --panel: #182028; --panel2: #1f2933; --line: #2e3a46;
+    --text: #e8edf2; --muted: #93a1b0; --accent: #ffb020; --accent-ink: #1a1200;
+    --great: #2fbf71; --good: #8bd346; --ok: #f2c230; --off: #f28a30; --bad: #e5484d;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0 12px 0 0; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  .pill { padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--muted);
+          font-size: 14px; }
+  .pill.on { background: #173b2a; color: #7ee2a8; }
+  .pill.err { background: #3d1a1c; color: #ff9a9d; }
+  .spacer { flex: 1; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+           padding: 9px 16px; border-radius: 8px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+                   font-weight: 650; }
+  button.big { font-size: 18px; padding: 14px 18px; width: 100%; }
+  button.danger { color: #ff9a9d; }
+  main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 16px; margin-bottom: 16px; }
+  .step { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 17px; }
+  .step b { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+            background: var(--panel2); border: 1px solid var(--line); font-size: 15px; }
+  .step.done b { background: var(--great); color: #062; border-color: var(--great); }
+  .help { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  input[type=text], input[type=number], select {
+    font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 10px; width: 100%; }
+  label.row { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+              margin: 8px 0; font-size: 15px; }
+  label.row input, label.row select { width: 120px; }
+  .refs { list-style: none; padding: 0; margin: 12px 0 0; max-height: 260px; overflow: auto; }
+  .refs li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px;
+             border: 1px solid transparent; cursor: pointer; }
+  .refs li.active { border-color: var(--accent); background: var(--panel2); }
+  .refs .sw { width: 34px; height: 34px; border-radius: 6px; border: 1px solid #0006; flex: none; }
+  .refs .meta { flex: 1; min-width: 0; }
+  .refs .meta div:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .refs .meta div:last-child { font-size: 13px; color: var(--muted); }
+  .refs button { padding: 4px 9px; font-size: 13px; }
+  .btnrow { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btnrow button { flex: 1; }
+
+  /* --- match view --- */
+  .match { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; border-radius: var(--radius); overflow: hidden;
+              min-height: 190px; border: 1px solid var(--line); }
+  .swatches div { display: flex; align-items: flex-end; padding: 10px; font-weight: 600; background: #333; }
+  .swatches span { background: #000a; color: #fff; padding: 3px 8px; border-radius: 6px; font-size: 14px;
+                   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score { text-align: center; padding: 10px; display: flex; flex-direction: column; justify-content: center; }
+  .score .num { font-size: 84px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score .lbl { font-size: 24px; font-weight: 650; margin-top: 6px; }
+  .score .note { color: var(--muted); font-size: 14px; }
+  .v-great { color: var(--great); } .v-good { color: var(--good); } .v-ok { color: var(--ok); }
+  .v-off { color: var(--off); } .v-bad { color: var(--bad); }
+  .bars { display: grid; gap: 10px; margin-top: 4px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 60px; align-items: center; gap: 10px; font-size: 14px; }
+  .bar .track { position: relative; height: 16px; border-radius: 8px; }
+  .bar .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
+  .bar .dot { position: absolute; top: -3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+              border: 3px solid #000; transform: translateX(-50%); transition: left .3s; }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .tL { background: linear-gradient(90deg, #222, #888 50%, #eee); }
+  .ta { background: linear-gradient(90deg, #2c9a5a, #888 50%, #c0395a); }
+  .tb { background: linear-gradient(90deg, #2f6fd0, #888 50%, #e0c030); }
+  .hint { font-size: 19px; font-weight: 600; padding: 12px 14px; border-radius: 8px; background: var(--panel2);
+          border-left: 4px solid var(--accent); margin-top: 12px; }
+  .hint small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; margin-top: 4px; }
+  canvas { width: 100%; height: 220px; display: block; background: var(--bg); border-radius: 8px; }
+  .kv { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 14px; font-size: 14px; color: var(--muted);
+        font-variant-numeric: tabular-nums; margin-top: 10px; }
+  .kv b { color: var(--text); font-weight: 600; }
+  .warn { color: var(--off); font-size: 14px; margin-top: 8px; min-height: 1.2em; }
+  details summary { cursor: pointer; font-weight: 600; }
+  #log { font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); color: var(--muted);
+         height: 160px; overflow: auto; padding: 8px; border-radius: 8px; white-space: pre-wrap; margin-top: 8px; }
+  .h2 { font-size: 15px; color: var(--muted); margin: 0 0 8px; text-transform: uppercase; letter-spacing: .8px; }
+  .full { grid-column: 1 / -1; }
+  .unsupported { background: #3d1a1c; color: #ffd0d1; padding: 12px 20px; display: none; }
+</style>
+</head>
+<body>
+<div class="unsupported" id="unsupported">
+  This browser has no Web Serial / Web Bluetooth. Use desktop Chrome or Edge (Bluetooth also works in Chrome on Android),
+  opened from <code>http://localhost</code> — see the README.
+</div>
+<header>
+  <h1>Gelcoat <span>Matcher</span></h1>
+  <button class="primary" id="btnUsb">Connect USB</button>
+  <button id="btnBle">Connect Bluetooth</button>
+  <button id="btnDisc" disabled>Disconnect</button>
+  <span class="pill" id="connState">Not connected</span>
+  <span class="spacer"></span>
+  <span class="pill" id="sensorState">Sensor: –</span>
+</header>
+
+<main>
+  <!-- ================= left column: the three steps ================= -->
+  <section>
+    <div class="card">
+      <p class="step" id="step1"><b>1</b> Calibrate on white</p>
+      <p class="help">Put the probe (with its film sleeve on) flat on the white reference card, then press the button.
+        Do this once per session or whenever you change the sleeve or LED setting.</p>
+      <button class="big" id="btnWhite" disabled>Calibrate white</button>
+      <div class="help" id="whiteInfo" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <p class="step" id="step2"><b>2</b> Measure the boat</p>
+      <p class="help">Clean and polish a spot, press the probe flat against it and hold still.
+        Takes 5 readings and averages them. You can also press the <b>BOOT</b> button on the probe.</p>
+      <input type="text" id="refName" placeholder="Name, e.g. Port hull, aft stripe">
+      <div class="btnrow"><button class="big primary" id="btnRef" disabled>Measure boat colour</button></div>
+      <div class="warn" id="refWarn"></div>
+      <ul class="refs" id="refList"></ul>
+      <div class="btnrow">
+        <button id="btnExport">Export…</button>
+        <button id="btnImport">Import…</button>
+        <input type="file" id="fileImport" accept="application/json" hidden>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="step" id="step3"><b>3</b> Match the mix</p>
+      <p class="help">Dip the sleeved probe into the stirred gelcoat (at least 1 cm deep, window facing down/sideways,
+        no bubbles on the window). Add pigment a little at a time and watch the score.</p>
+      <div class="btnrow">
+        <button class="big primary" id="btnLive" disabled>Start live match</button>
+      </div>
+      <label class="row">Smoothing (readings averaged)
+        <input type="number" id="smooth" min="1" max="10" value="3"></label>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Advanced settings</summary>
+        <label class="row">LED current (mA) <input type="number" id="setLed" min="4" max="100" step="2" value="12"></label>
+        <label class="row">Frames per reading <input type="number" id="setAvg" min="1" max="32" value="2"></label>
+        <label class="row">Auto gain <select id="setAuto"><option value="1">On</option><option value="0">Off</option></select></label>
+        <label class="row">White card reflectance <input type="number" id="whiteRefl" min="0.5" max="1" step="0.01" value="0.90"></label>
+        <p class="help">Wet → cured correction (added to the live mix Lab; see README):</p>
+        <label class="row">ΔL* <input type="number" id="offL" step="0.1" value="0"></label>
+        <label class="row">Δa* <input type="number" id="offA" step="0.1" value="0"></label>
+        <label class="row">Δb* <input type="number" id="offB" step="0.1" value="0"></label>
+        <div class="btnrow"><button id="btnApply" disabled>Send settings to probe</button></div>
+        <p class="help" style="margin-top:14px">Raw command:</p>
+        <div style="display:flex;gap:8px"><input type="text" id="cmd" placeholder="e.g. info, get, measure">
+          <button id="btnCmd" disabled>Send</button></div>
+        <div id="log"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= right column: live match view ================= -->
+  <section>
+    <div class="card match">
+      <div>
+        <p class="h2">Target vs mix</p>
+        <div class="swatches"><div id="swRef"><span>Target</span></div><div id="swMix"><span>Mix</span></div></div>
+        <div class="kv" id="labs"></div>
+      </div>
+      <div class="score">
+        <p class="h2">Colour difference ΔE00</p>
+        <div class="num" id="dE">–</div>
+        <div class="lbl" id="verdict">&nbsp;</div>
+        <div class="note" id="vnote">Pick a saved reference and start live match</div>
+        <div class="note" id="stability" style="margin-top:6px">&nbsp;</div>
+      </div>
+
+      <div class="full">
+        <div class="bars">
+          <div class="bar"><span>Dark ↔ Light</span><div class="track tL"><div class="dot" id="dotL" style="left:50%"></div></div><span class="v" id="vL">–</span></div>
+          <div class="bar"><span>Green ↔ Red</span><div class="track ta"><div class="dot" id="dotA" style="left:50%"></div></div><span class="v" id="vA">–</span></div>
+          <div class="bar"><span>Blue ↔ Yellow</span><div class="track tb"><div class="dot" id="dotB" style="left:50%"></div></div><span class="v" id="vB">–</span></div>
+        </div>
+        <div class="hint" id="hint">Centre line = target. The dot shows where the mix sits.<small>Hints appear here during live match.</small></div>
+        <div class="warn" id="liveWarn"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="h2">ΔE00 over time <span id="best" style="text-transform:none;letter-spacing:0"></span></p>
+      <canvas id="trend"></canvas>
+    </div>
+    <div class="card">
+      <p class="h2">Spectrum — target (dashed) vs mix</p>
+      <canvas id="spec"></canvas>
+    </div>
+  </section>
+</main>
+
+<script src="colormath.js"></script>
+<script>
+"use strict";
+const CM = window.ColorMath;
+const $ = id => document.getElementById(id);
+
+/* ======================= persistent state ======================= */
+const STORE = "gelcoat-matcher.v1";
+const state = Object.assign({
+  white: null,          // { ch, led, date }
+  refs: [],             // { id, name, ch, led, date }
+  activeRef: null,
+  settings: { led: 12, avg: 2, auto: 1, whiteRefl: 0.90, smooth: 3, offset: [0, 0, 0] },
+}, JSON.parse(localStorage.getItem(STORE) || "{}"));
+const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+
+/* ======================= transports ======================= */
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"; // we write commands here
+const NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"; // device notifies lines here
+
+class SerialLink {
+  async connect(onLine) {
+    // 0x303A = Espressif USB vendor id (ESP32-S3 USB-Serial-JTAG)
+    this.port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] });
+    await this.port.open({ baudRate: 115200 });
+    // Keep DTR/RTS released: on the ESP32-S3 these lines drive reset / boot mode.
+    try { await this.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
+    this.writer = this.port.writable.getWriter();
+    this.closed = false;
+    this.readLoop(onLine);
+    this.name = "USB";
+  }
+  async readLoop(onLine) {
+    const dec = new TextDecoder();
+    let buf = "";
+    while (!this.closed && this.port.readable) {
+      this.reader = this.port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await this.reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+        }
+      } catch (e) { /* device unplugged */ }
+      finally { this.reader.releaseLock(); }
+      if (!this.closed) { this.closed = true; this.onDrop && this.onDrop(); }
+    }
+  }
+  async send(line) { await this.writer.write(new TextEncoder().encode(line + "\n")); }
+  async close() {
+    this.closed = true;
+    try { await this.reader?.cancel(); } catch (e) {}
+    try { this.writer.releaseLock(); } catch (e) {}
+    try { await this.port.close(); } catch (e) {}
+  }
+}
+
+class BleLink {
+  async connect(onLine) {
+    this.dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }, { namePrefix: "Gelcoat" }],
+                                                        optionalServices: [NUS] });
+    this.dev.addEventListener("gattserverdisconnected", () => this.onDrop && this.onDrop());
+    const srv = await (await this.dev.gatt.connect()).getPrimaryService(NUS);
+    this.rx = await srv.getCharacteristic(NUS_RX);
+    const tx = await srv.getCharacteristic(NUS_TX);
+    let buf = "";
+    const dec = new TextDecoder();
+    tx.addEventListener("characteristicvaluechanged", ev => {
+      buf += dec.decode(ev.target.value);
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+    });
+    await tx.startNotifications();
+    this.name = "Bluetooth";
+  }
+  async send(line) {
+    const data = new TextEncoder().encode(line);
+    if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(data);
+    else await this.rx.writeValue(data);
+  }
+  async close() { try { this.dev.gatt.disconnect(); } catch (e) {} }
+}
+
+/* ======================= device session ======================= */
+let link = null;
+let live = false;
+let pending = null;           // { resolve, reject, timer } for a single "measure"
+let capturing = false;
+
+function log(s) {
+  const el = $("log");
+  el.textContent += s + "\n";
+  if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000);
+  el.scrollTop = el.scrollHeight;
+}
+
+function onLine(line) {
+  if (!line.startsWith("{")) { if (line) log("· " + line); return; } // bootloader chatter
+  let m;
+  try { m = JSON.parse(line); } catch (e) { log("? " + line); return; }
+  if (m.type !== "meas") log("< " + line);
+  switch (m.type) {
+    case "hello":
+    case "info":
+      setSensor(m.sensor_ok);
+      if (m.type === "hello") pushSettings();   // probe rebooted -> resend settings
+      break;
+    case "meas":
+      if (m.sat) $("liveWarn").textContent = "Sensor saturated — lower the LED current (Advanced).";
+      if (m.src === "cmd" && pending) { clearTimeout(pending.timer); const p = pending; pending = null; p.resolve(m); }
+      else if (m.src === "stream" && live) onLive(m);
+      else if (m.src === "button" && !live && !capturing) captureReference(m);
+      break;
+    case "err":
+      if (pending) { clearTimeout(pending.timer); const p = pending; pending = null; p.reject(new Error(m.msg)); }
+      if (/sensor/.test(m.msg)) setSensor(false);
+      break;
+  }
+}
+
+function setSensor(ok) {
+  $("sensorState").textContent = ok ? "Sensor: OK" : "Sensor: NOT FOUND";
+  $("sensorState").className = "pill " + (ok ? "on" : "err");
+}
+
+async function send(cmd) {
+  if (!link) throw new Error("not connected");
+  log("> " + cmd);
+  await link.send(cmd);
+}
+
+function measureOnce(timeoutMs = 6000) {
+  return new Promise(async (resolve, reject) => {
+    if (pending) return reject(new Error("busy"));
+    pending = { resolve, reject, timer: setTimeout(() => { pending = null; reject(new Error("no answer from probe")); }, timeoutMs) };
+    try { await send("measure"); } catch (e) { clearTimeout(pending.timer); pending = null; reject(e); }
+  });
+}
+
+async function measureAvg(n, first) {
+  const list = first ? [first] : [];
+  while (list.length < n) list.push(await measureOnce());
+  return list;
+}
+
+async function pushSettings() {
+  if (!link) return;
+  const s = state.settings;
+  await send(`set led=${s.led} avg=${s.avg} auto=${s.auto} dark=1`);
+}
+
+async function connect(kind) {
+  if (kind === "usb" && !("serial" in navigator)) return alert("Web Serial not available in this browser (use Chrome/Edge).");
+  if (kind === "ble" && !("bluetooth" in navigator)) return alert("Web Bluetooth not available in this browser (use Chrome/Edge).");
+  const l = kind === "usb" ? new SerialLink() : new BleLink();
+  try { await l.connect(onLine); } catch (e) { log("connect failed: " + e.message); return; }
+  link = l;
+  link.onDrop = () => { log("disconnected"); disconnected(); };
+  $("connState").textContent = "Connected (" + link.name + ")";
+  $("connState").className = "pill on";
+  setButtons();
+  await new Promise(r => setTimeout(r, 300));
+  await send("stop");
+  await pushSettings();
+  await send("info");
+}
+
+function disconnected() {
+  link = null; live = false; pending = null;
+  $("connState").textContent = "Not connected"; $("connState").className = "pill";
+  $("sensorState").textContent = "Sensor: –"; $("sensorState").className = "pill";
+  $("btnLive").textContent = "Start live match";
+  setButtons();
+}
+
+function setButtons() {
+  const c = !!link;
+  $("btnUsb").disabled = c; $("btnBle").disabled = c; $("btnDisc").disabled = !c;
+  $("btnWhite").disabled = !c || live; $("btnRef").disabled = !c || live || !state.white;
+  $("btnLive").disabled = !c || !activeRef() || !state.white;
+  $("btnApply").disabled = !c; $("btnCmd").disabled = !c;
+  $("step1").classList.toggle("done", !!state.white);
+  $("step2").classList.toggle("done", state.refs.length > 0);
+}
+
+/* ======================= step 1: white ======================= */
+$("btnWhite").onclick = async () => {
+  $("btnWhite").disabled = true; $("btnWhite").textContent = "Measuring…";
+  try {
+    const list = await measureAvg(5);
+    state.white = { ch: CM.meanCh(list.map(m => m.ch)), led: list[0].led, date: new Date().toISOString() };
+    save();
+  } catch (e) { alert("White calibration failed: " + e.message); }
+  $("btnWhite").textContent = "Calibrate white";
+  renderWhite(); setButtons();
+};
+
+function renderWhite() {
+  const w = state.white;
+  $("whiteInfo").textContent = w ? `Calibrated ${new Date(w.date).toLocaleString()} · LED ${w.led} mA` : "Not calibrated yet.";
+}
+
+/* ======================= step 2: references ======================= */
+function activeRef() { return state.refs.find(r => r.id === state.activeRef) || null; }
+
+function labOf(ch) { return CM.analyse(ch, state.white.ch, state.settings.whiteRefl).lab; }
+
+async function captureReference(firstMeas) {
+  if (!state.white) { $("refWarn").textContent = "Calibrate on white first (step 1)."; return; }
+  capturing = true;
+  $("btnRef").disabled = true; $("btnRef").textContent = "Hold still… measuring";
+  $("refWarn").textContent = "";
+  try {
+    const list = await measureAvg(5, firstMeas);
+    const labs = list.map(m => labOf(m.ch));
+    const mean = CM.meanCh(list.map(m => m.ch));
+    const meanLab = labOf(mean);
+    const spread = Math.max(...labs.map(l => CM.deltaE2000(l, meanLab)));
+    if (spread > 0.8) $("refWarn").textContent = `Readings varied by ΔE ${spread.toFixed(1)} — probe may have moved. Consider re-measuring.`;
+    if (state.white.led !== list[0].led) $("refWarn").textContent += " LED setting differs from the white calibration — recalibrate white.";
+    const name = $("refName").value.trim() || `Boat ${state.refs.length + 1}`;
+    const ref = { id: Date.now().toString(36), name, ch: mean, led: list[0].led, date: new Date().toISOString(), spread };
+    state.refs.unshift(ref); state.activeRef = ref.id; save();
+    $("refName").value = "";
+  } catch (e) { $("refWarn").textContent = "Measurement failed: " + e.message; }
+  capturing = false;
+  $("btnRef").textContent = "Measure boat colour";
+  renderRefs(); setButtons(); showTarget();
+}
+$("btnRef").onclick = () => captureReference();
+
+function renderRefs() {
+  const ul = $("refList"); ul.innerHTML = "";
+  for (const r of state.refs) {
+    const li = document.createElement("li");
+    if (r.id === state.activeRef) li.className = "active";
+    const rgb = state.white ? CM.analyse(r.ch, state.white.ch, state.settings.whiteRefl).rgb : [80, 80, 80];
+    li.innerHTML = `<div class="sw" style="background:rgb(${rgb})"></div>
+      <div class="meta"><div></div><div>${new Date(r.date).toLocaleDateString()} · LED ${r.led} mA</div></div>
+      <button class="danger" title="Delete">✕</button>`;
+    li.querySelector(".meta div").textContent = r.name;
+    li.onclick = () => { state.activeRef = r.id; save(); renderRefs(); setButtons(); showTarget(); };
+    li.querySelector("button").onclick = ev => {
+      ev.stopPropagation();
+      if (!confirm(`Delete reference "${r.name}"?`)) return;
+      state.refs = state.refs.filter(x => x !== r);
+      if (state.activeRef === r.id) state.activeRef = state.refs[0]?.id || null;
+      save(); renderRefs(); setButtons(); showTarget();
+    };
+    ul.appendChild(li);
+  }
+}
+
+$("btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify({ white: state.white, refs: state.refs }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `gelcoat-references-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("btnImport").onclick = () => $("fileImport").click();
+$("fileImport").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const known = new Set(state.refs.map(r => r.id));
+    for (const r of d.refs || []) if (!known.has(r.id)) state.refs.push(r);
+    if (!state.white && d.white) state.white = d.white;
+    save(); renderRefs(); renderWhite(); setButtons();
+  } catch (e) { alert("Could not read file: " + e.message); }
+  ev.target.value = "";
+};
+
+/* ======================= step 3: live ======================= */
+let hist = [], trend = [], best = Infinity, t0 = 0;
+
+$("btnLive").onclick = async () => {
+  if (!live) {
+    live = true; hist = []; trend = []; best = Infinity; t0 = performance.now();
+    $("liveWarn").textContent = "";
+    $("btnLive").textContent = "Stop live match";
+    setButtons();
+    await send("stream 200");
+  } else {
+    live = false;
+    $("btnLive").textContent = "Start live match";
+    setButtons();
+    await send("stop");
+  }
+};
+
+function showTarget() {
+  const r = activeRef();
+  if (!r || !state.white) { $("swRef").style.background = "#333"; $("swRef").firstChild.textContent = "Target"; return; }
+  const a = CM.analyse(r.ch, state.white.ch, state.settings.whiteRefl);
+  $("swRef").style.background = `rgb(${a.rgb})`;
+  $("swRef").firstChild.textContent = r.name;
+  drawSpectrum(a.refl, null);
+}
+
+function onLive(m) {
+  const r = activeRef(); if (!r || !state.white) return;
+  const s = state.settings;
+  hist.push(m.ch);
+  while (hist.length > Math.max(1, s.smooth)) hist.shift();
+  const ch = CM.meanCh(hist);
+  const tgt = CM.analyse(r.ch, state.white.ch, s.whiteRefl);
+  const mix = CM.analyse(ch, state.white.ch, s.whiteRefl, s.offset);
+  const dE = CM.deltaE2000(tgt.lab, mix.lab);
+  const v = CM.verdict(dE);
+  const h = CM.hints(mix.lab, tgt.lab);
+
+  $("swMix").style.background = `rgb(${mix.rgb})`; 
+  $("dE").textContent = dE.toFixed(dE < 10 ? 2 : 1); $("dE").className = "num " + v.cls;
+  $("verdict").textContent = v.label; $("verdict").className = "lbl " + v.cls;
+  $("vnote").textContent = v.note;
+
+  const place = (id, vid, d, span) => {
+    $(id).style.left = (50 + Math.max(-48, Math.min(48, d / span * 48))) + "%";
+    $(vid).textContent = Math.abs(d) < 0.05 ? "0.0" : (d > 0 ? "+" : "") + d.toFixed(1);
+  };
+  place("dotL", "vL", h.dL, 6); place("dotA", "vA", h.da, 6); place("dotB", "vB", h.db, 6);
+
+  if (dE < 1.0) $("hint").innerHTML = "Match! Stop adding pigment.<small>Let it stir a bit longer and confirm the score stays low.</small>";
+  else if (h.list.length) $("hint").innerHTML = h.list[0].text +
+      (h.list[1] ? `<small>then: ${h.list[1].text}</small>` : "<small>&nbsp;</small>");
+  else $("hint").innerHTML = "Differences are tiny in every direction.<small>&nbsp;</small>";
+
+  $("labs").innerHTML = `<span></span><span>L*</span><span>a*</span><span>b*</span>
+    <span>Target</span><b>${tgt.lab[0].toFixed(1)}</b><b>${tgt.lab[1].toFixed(1)}</b><b>${tgt.lab[2].toFixed(1)}</b>
+    <span>Mix</span><b>${mix.lab[0].toFixed(1)}</b><b>${mix.lab[1].toFixed(1)}</b><b>${mix.lab[2].toFixed(1)}</b>
+    <span>Spectral</span><b colspan="3">${CM.spectralMismatch(ch, r.ch).toFixed(1)} % rms</b><span></span><span></span>`;
+
+  $("liveWarn").textContent = m.sat ? "Sensor saturated — lower the LED current (Advanced)." :
+    (m.led !== state.white.led ? "LED current differs from the white calibration — recalibrate." : "");
+
+  const t = (performance.now() - t0) / 1000;
+  trend.push([t, dE]);
+  if (trend.length > 2000) trend.shift();
+  best = Math.min(best, dE);
+  $("best").textContent = `· best so far ${best.toFixed(2)}`;
+  const last = trend.slice(-6).map(p => p[1]);
+  const mean = last.reduce((a, b) => a + b, 0) / last.length;
+  const sd = Math.sqrt(last.reduce((a, b) => a + (b - mean) ** 2, 0) / last.length);
+  $("stability").textContent = last.length < 6 ? "Collecting…" : (sd < 0.25 ? "● Reading is stable" : "◌ Still mixing / settling…");
+  drawTrend(); drawSpectrum(tgt.refl, mix.refl);
+}
+
+/* ======================= charts (plain canvas, no libraries) ======================= */
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  g.font = "12px system-ui"; return { g, w, h };
+}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function drawTrend() {
+  const { g, w, h } = prep($("trend"));
+  const L = 36, R = 10, T = 10, B = 22;
+  const tmax = Math.max(30, trend.length ? trend[trend.length - 1][0] : 0), tmin = Math.max(0, tmax - 300);
+  const ymax = Math.max(4, Math.min(30, Math.ceil(Math.max(...trend.map(p => p[1]), 1) * 1.1)));
+  const X = t => L + (t - tmin) / (tmax - tmin) * (w - L - R), Y = v => T + (1 - v / ymax) * (h - T - B);
+  [[0, 1, "--great"], [1, 2, "--good"], [2, 3.5, "--ok"]].forEach(([a, b, c]) => {
+    if (a >= ymax) return; g.fillStyle = css(c) + "22"; g.fillRect(L, Y(Math.min(b, ymax)), w - L - R, Y(a) - Y(Math.min(b, ymax)));
+  });
+  g.strokeStyle = css("--line"); g.fillStyle = css("--muted"); g.lineWidth = 1;
+  for (let v = 0; v <= ymax; v += ymax > 10 ? 5 : 1) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke(); g.fillText(v, 8, Y(v) + 4); }
+  g.fillText(`${Math.round(tmax - tmin)} s window`, w - 100, h - 6);
+  g.strokeStyle = css("--accent"); g.lineWidth = 2.5; g.beginPath();
+  trend.filter(p => p[0] >= tmin).forEach((p, i) => i ? g.lineTo(X(p[0]), Y(Math.min(p[1], ymax))) : g.moveTo(X(p[0]), Y(Math.min(p[1], ymax))));
+  g.stroke();
+}
+
+function drawSpectrum(tgt, mix) {
+  const { g, w, h } = prep($("spec"));
+  const nm = CM.VIS_IDX.map(i => CM.CH_NM[i]);
+  const L = 40, R = 10, T = 10, B = 22;
+  const all = [...(tgt || []), ...(mix || [])];
+  const ymax = Math.max(0.1, Math.ceil(Math.max(...all, 0.05) * 11) / 10);
+  const X = x => L + (x - 400) / 350 * (w - L - R), Y = v => T + (1 - v / ymax) * (h - T - B);
+  // rainbow strip along the x axis
+  for (let x = 400; x < 750; x += 5) { g.fillStyle = `hsl(${Math.max(0, 270 - (x - 400) * 0.82)},80%,50%)`; g.fillRect(X(x), h - B + 4, X(x + 5) - X(x) + 1, 5); }
+  g.strokeStyle = css("--line"); g.fillStyle = css("--muted");
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke(); g.fillText(v.toFixed(2), 4, Y(v) + 4); }
+  [450, 550, 650, 750].forEach(x => g.fillText(x + " nm", X(x) - 20, h - 4));
+  const line = (data, color, dash) => {
+    if (!data) return;
+    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 2.5; g.setLineDash(dash); g.beginPath();
+    data.forEach((v, i) => i ? g.lineTo(X(nm[i]), Y(v)) : g.moveTo(X(nm[i]), Y(v))); g.stroke(); g.setLineDash([]);
+    data.forEach((v, i) => { g.beginPath(); g.arc(X(nm[i]), Y(v), 3, 0, 7); g.fill(); });
+  };
+  line(tgt, css("--text"), [6, 5]); line(mix, css("--accent"), []);
+}
+
+/* ======================= settings / misc wiring ======================= */
+function loadSettingsUI() {
+  const s = state.settings;
+  $("setLed").value = s.led; $("setAvg").value = s.avg; $("setAuto").value = s.auto;
+  $("whiteRefl").value = s.whiteRefl; $("smooth").value = s.smooth;
+  [$("offL").value, $("offA").value, $("offB").value] = s.offset;
+}
+function readSettingsUI() {
+  const s = state.settings, num = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) ? v : d; };
+  s.led = Math.round(num("setLed", 12) / 2) * 2; s.avg = Math.round(num("setAvg", 2)); s.auto = +$("setAuto").value;
+  s.whiteRefl = num("whiteRefl", 0.9); s.smooth = Math.round(num("smooth", 3));
+  s.offset = [num("offL", 0), num("offA", 0), num("offB", 0)];
+  save();
+}
+["setLed", "setAvg", "setAuto", "whiteRefl", "smooth", "offL", "offA", "offB"].forEach(id =>
+  $(id).addEventListener("change", () => { readSettingsUI(); renderRefs(); showTarget(); }));
+$("btnApply").onclick = () => { readSettingsUI(); pushSettings(); };
+$("btnCmd").onclick = () => { const c = $("cmd").value.trim(); if (c) send(c); $("cmd").value = ""; };
+$("cmd").addEventListener("keydown", e => { if (e.key === "Enter") $("btnCmd").click(); });
+$("btnUsb").onclick = () => connect("usb");
+$("btnBle").onclick = () => connect("ble");
+$("btnDisc").onclick = async () => { try { await send("stop"); } catch (e) {} await link?.close(); disconnected(); };
+window.addEventListener("resize", () => { drawTrend(); showTarget(); });
+
+if (!("serial" in navigator) && !("bluetooth" in navigator)) $("unsupported").style.display = "block";
+loadSettingsUI(); renderWhite(); renderRefs(); setButtons(); showTarget(); drawTrend();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menu "Gelcoat matcher"
+
+config GELCOAT_BLE
+	bool "Bluetooth LE transport (Nordic UART Service)"
+	select BT
+	select BT_PERIPHERAL
+	select BT_ZEPHYR_NUS
+	help
+	  Exposes the same line protocol as the USB port over BLE using the
+	  Nordic UART Service, so the web client can connect wirelessly with
+	  Web Bluetooth. Enable with: -DEXTRA_CONF_FILE=overlay-ble.conf
+
+config GELCOAT_DEFAULT_LED_MA
+	int "Default illumination LED current (mA)"
+	range 4 100
+	default 12
+	help
+	  Current for the white LED on the Adafruit board. Keep it low: the
+	  LED and its colour drift with temperature, and the probe is shrouded
+	  so very little light is needed.
+
+endmenu
+
+source "Kconfig.zephyr"

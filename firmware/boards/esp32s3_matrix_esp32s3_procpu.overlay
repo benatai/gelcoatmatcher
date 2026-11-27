@@ -1,0 +1,61 @@
+/*
+ * Waveshare ESP32-S3-Zero  +  Adafruit AS7343 (STEMMA QT)
+ *
+ * Zephyr has no dedicated "esp32s3_zero" board, but the in-tree
+ * "esp32s3_matrix" board is Waveshare's sibling board built on the exact
+ * same module (ESP32-S3FH4R2: 4 MB flash, 2 MB PSRAM, USB-Serial-JTAG on
+ * the USB-C port, BOOT button on GPIO0). This overlay turns it into a Zero:
+ *   - the 8x8 LED matrix is removed, the single WS2812 is on GPIO21
+ *   - I2C0 is routed to GPIO1 (SDA) / GPIO2 (SCL) for the AS7343
+ *
+ * If you own the N8R8 variant (8 MB flash / 8 MB PSRAM) nothing here needs
+ * to change - the app easily fits in 4 MB.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/pinctrl/esp32s3-pinctrl.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+/ {
+	model = "Waveshare ESP32-S3-Zero gelcoat probe";
+
+	chosen {
+		/delete-property/ zephyr,display;
+		/* UART used by the line protocol = the USB-C port */
+		gelcoat,uart = &usb_serial;
+	};
+};
+
+/delete-node/ &rgb_matrix;
+
+/* On-board WS2812 status LED: one pixel on GPIO21 */
+&led_strip {
+	chain-length = <1>;
+};
+
+&spim2_ws2812_led {
+	group1 {
+		pinmux = <SPIM2_MOSI_GPIO21>;
+	};
+};
+
+&pinctrl {
+	i2c0_gelcoat: i2c0_gelcoat {
+		group1 {
+			pinmux = <I2C0_SDA_GPIO1>,
+				 <I2C0_SCL_GPIO2>;
+			bias-pull-up;
+			drive-open-drain;
+			output-high;
+		};
+	};
+};
+
+/* AS7343 lives at 0x39 on this bus (address is fixed in the sensor) */
+&i2c0 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	pinctrl-0 = <&i2c0_gelcoat>;
+	pinctrl-names = "default";
+};
