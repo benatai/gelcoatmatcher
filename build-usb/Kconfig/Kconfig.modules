@@ -1,0 +1,17 @@
+menu "hal_espressif (/workspace/modules/hal/espressif)"
+osource "/workspace/modules/hal/espressif/zephyr/Kconfig"
+config ZEPHYR_HAL_ESPRESSIF_MODULE
+	bool
+	default y
+	select TAINT_BLOBS
+
+config ZEPHYR_HAL_ESPRESSIF_MODULE_BLOBS
+	bool
+	default y
+endmenu
+menu "mbedtls (/workspace/modules/crypto/mbedtls)"
+osource "$(ZEPHYR_MBEDTLS_KCONFIG)"
+config ZEPHYR_MBEDTLS_MODULE
+	bool
+	default y
+endmenu

@@ -1,0 +1,5 @@
+west:
+  command: /opt/venv/bin/west build -p -b esp32s3_matrix/esp32s3/procpu -d app/build-usb
+    app/firmware
+  topdir: /workspace
+  version: 1.5.0

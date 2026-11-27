@@ -1,0 +1,2 @@
+"hal_espressif":"/workspace/modules/hal/espressif":"/workspace/modules/hal/espressif/zephyr"
+"mbedtls":"/workspace/modules/crypto/mbedtls":"${ZEPHYR_MBEDTLS_CMAKE_DIR}"

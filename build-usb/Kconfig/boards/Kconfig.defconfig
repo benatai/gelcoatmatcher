@@ -1,0 +1,2 @@
+# Load Zephyr board defconfig descriptions.
+osource "/workspace/zephyr/boards/waveshare/esp32s3_matrix/Kconfig.defconfig"

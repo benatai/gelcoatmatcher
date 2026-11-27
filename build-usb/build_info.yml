@@ -1,0 +1,50 @@
+cmake:
+  application:
+    configuration-dir: '/workspace/app/firmware'
+    source-dir: '/workspace/app/firmware'
+  board:
+    name: 'esp32s3_matrix'
+    path:
+     - '/workspace/zephyr/boards/waveshare/esp32s3_matrix'
+    qualifiers: 'esp32s3/procpu'
+    revision: ''
+  devicetree:
+    bindings-dirs:
+     - '/workspace/zephyr/dts/bindings'
+    files:
+     - '/workspace/zephyr/boards/waveshare/esp32s3_matrix/esp32s3_matrix_esp32s3_procpu.dts'
+     - '/workspace/app/firmware/boards/esp32s3_matrix_esp32s3_procpu.overlay'
+    include-dirs:
+     - '/workspace/zephyr/include'
+     - '/workspace/zephyr/include/zephyr'
+     - '/workspace/zephyr/dts/common'
+     - '/workspace/zephyr/dts/vendor'
+     - '/workspace/zephyr/dts/rx'
+     - '/workspace/zephyr/dts/x86'
+     - '/workspace/zephyr/dts/xtensa'
+     - '/workspace/zephyr/dts/sparc'
+     - '/workspace/zephyr/dts/riscv'
+     - '/workspace/zephyr/dts/posix'
+     - '/workspace/zephyr/dts/arm64'
+     - '/workspace/zephyr/dts/arm'
+     - '/workspace/zephyr/dts/arc'
+     - '/workspace/zephyr/dts'
+    user-files:
+     - '/workspace/app/firmware/boards/esp32s3_matrix_esp32s3_procpu.overlay'
+  kconfig:
+    files:
+     - '/workspace/zephyr/boards/waveshare/esp32s3_matrix/esp32s3_matrix_esp32s3_procpu_defconfig'
+     - '/workspace/app/firmware/prj.conf'
+    user-files:
+     - '/workspace/app/firmware/prj.conf'
+  toolchain:
+    name: 'zephyr'
+    path: '/opt/zephyr-sdk'
+  zephyr:
+    version: '4.2.0'
+    zephyr-base: '/workspace/zephyr'
+version: '0.1.0'
+west:
+  command: '/opt/venv/bin/west build -p -b esp32s3_matrix/esp32s3/procpu -d app/build-usb app/firmware'
+  topdir: '/workspace'
+  version: '1.5.0'
